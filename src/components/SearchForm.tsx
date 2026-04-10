@@ -1,17 +1,19 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-export default function SearchForm() {
-  const router = useRouter();
+interface SearchFormProps {
+  onSearch?: (search: string) => void;
+}
+
+export default function SearchForm({ onSearch }: SearchFormProps) {
   const [search, setSearch] = useState('');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const params = new URLSearchParams();
-    if (search) params.set('search', search);
-    router.push(`/leaderboard?${params.toString()}`);
+    if (onSearch) {
+      onSearch(search);
+    }
   };
 
   return (

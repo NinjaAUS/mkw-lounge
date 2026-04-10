@@ -1,71 +1,86 @@
-import { getPlayers, getTotalPlayersCount } from '@/lib/db';
+'use client';
+
+import { useEffect, useState } from 'react';
 import PlayerTable from '@/components/PlayerTable';
 import SearchForm from '@/components/SearchForm';
 
-export const dynamic = 'force-dynamic';
+interface Player {
+  id: number;
+  name: string;
+  rank: number | null;
+  rating: number | null;
+  wins: number;
+  losses: number;
+  last_updated: string;
+}
 
-interface PageProps {
-  searchParams: {
-    page?: string;
-    search?: string;
+export default function LeaderboardPage() {
+  const [players, setPlayers] = useState<Player[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+
+  useEffect(() => {
+    fetchPlayers();
+  }, [page]);
+
+  const fetchPlayers = async (search?: string) => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      params.set('page', page.toString());
+      params.set('limit', '50');
+      if (search) params.set('search', search);
+      
+      const res = await fetch(`/api/players?${params}`);
+      const data = await res.json();
+      
+      setPlayers(data.players);
+      setTotalPages(data.pagination.totalPages);
+    } catch (error) {
+      console.error('Failed to fetch players:', error);
+    } finally {
+      setLoading(false);
+    }
   };
-}
 
-export default async function LeaderboardPage({ searchParams }: PageProps) {
-  const page = parseInt(searchParams.page || '1');
-  const limit = 50;
-  const offset = (page - 1) * limit;
-  const search = searchParams.search;
+  const handleSearch = (search: string) => {
+    setPage(1);
+    fetchPlayers(search || undefined);
+  };
 
-  const [players, total] = await Promise.all([
-    getPlayers(limit, offset, search),
-    getTotalPlayersCount()
-  ]);
-  
-  const totalPages = Math.ceil(total / limit);
-
-  return (
-    <div className="container">
-      <h1>Leaderboard</h1>
-      <SearchForm />
-      <PlayerTable players={players} />
-      <Pagination currentPage={page} totalPages={totalPages} search={search} />
-    </div>
-  );
-}
-
-function Pagination({ 
-  currentPage, 
-  totalPages,
-  search 
-}: { 
-  currentPage: number; 
-  totalPages: number;
-  search?: string;
-}) {
   const pages = [];
-  const searchParam = search ? `&search=${encodeURIComponent(search)}` : '';
-  
-  for (let i = Math.max(1, currentPage - 2); i <= Math.min(totalPages, currentPage + 2); i++) {
+  for (let i = Math.max(1, page - 2); i <= Math.min(totalPages, page + 2); i++) {
     pages.push(i);
   }
 
   return (
-    <div className="pagination">
-      {currentPage > 1 && (
-        <a href={`/leaderboard?page=${currentPage - 1}${searchParam}`}>← Prev</a>
-      )}
-      {pages.map(page => (
-        <a 
-          key={page} 
-          href={`/leaderboard?page=${page}${searchParam}`}
-          className={page === currentPage ? 'active' : ''}
-        >
-          {page}
-        </a>
-      ))}
-      {currentPage < totalPages && (
-        <a href={`/leaderboard?page=${currentPage + 1}${searchParam}`}>Next →</a>
+    <div className="container">
+      <h1>Leaderboard</h1>
+      <SearchForm onSearch={handleSearch} />
+      {loading ? (
+        <p style={{ textAlign: 'center', marginTop: '2rem' }}>Loading...</p>
+      ) : (
+        <>
+          <PlayerTable players={players} />
+          <div className="pagination">
+            {page > 1 && (
+              <button onClick={() => setPage(page - 1)}>← Prev</button>
+            )}
+            {pages.map(p => (
+              <button 
+                key={p} 
+                onClick={() => setPage(p)}
+                className={p === page ? 'active' : ''}
+              >
+                {p}
+              </button>
+            ))}
+            {page < totalPages && (
+              <button onClick={() => setPage(page + 1)}>Next →</button>
+            )}
+          </div>
+        </>
       )}
     </div>
   );
